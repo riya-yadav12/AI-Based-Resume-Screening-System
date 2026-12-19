@@ -1,0 +1,174 @@
+{% extends "screener/base.html" %}
+{% block title %}{{ session.job_title }} — Admin{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- ── BREADCRUMB ── -->
+  <div style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:#64748B;margin-top:24px;margin-bottom:20px">
+    <a href="{% url 'admin_panel' %}" style="color:#93C5FD;text-decoration:none">Admin Panel</a>
+    <span>›</span>
+    <span style="color:#F1F5F9">{{ session.job_title }}</span>
+  </div>
+
+  <!-- ── HEADER ── -->
+  <div class="page-header fade-in">
+    <div class="row align-items-center">
+      <div class="col">
+        <div style="font-size:.8rem;color:#64748B;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em">Screening Session</div>
+        <h1>{{ session.job_title }}</h1>
+        <p>Created {{ session.created_at|date:"d M Y, H:i" }} &nbsp;·&nbsp; {{ session.total_resumes }} resumes screened</p>
+      </div>
+      <div class="col-auto d-flex gap-2 flex-wrap">
+        <a href="{% url 'results' session.id %}" style="text-decoration:none;padding:8px 16px;border:1px solid #334155;color:#94A3B8;border-radius:8px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-eye"></i> Public View
+        </a>
+        <a href="{% url 'export_csv' session.id %}" style="text-decoration:none;padding:8px 16px;border:1px solid #334155;color:#94A3B8;border-radius:8px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-download"></i> Export CSV
+        </a>
+        <form method="post" style="display:inline" onsubmit="return confirm('Delete this entire session and all {{ session.total_resumes }} resumes? This cannot be undone.')">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete">
+          <button type="submit" style="padding:8px 14px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#F87171;border-radius:8px;font-size:.85rem;cursor:pointer">
+            <i class="bi bi-trash"></i> Delete Session
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STATS ROW ── -->
+  <div class="row g-3 mb-4 fade-in">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(37,99,235,.15)">📄</div>
+        <div>
+          <div class="stat-label">Resumes</div>
+          <div class="stat-value">{{ session.total_resumes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(16,185,129,.15)">🏆</div>
+        <div>
+          <div class="stat-label">Strong Matches</div>
+          <div class="stat-value" style="color:#10B981">{{ strong }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(245,158,11,.15)">📊</div>
+        <div>
+          <div class="stat-label">Avg Score</div>
+          <div class="stat-value">{{ avg }}%</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(139,92,246,.15)">⭐</div>
+        <div>
+          <div class="stat-label">Top Score</div>
+          {% with top=results.first %}
+          <div class="stat-value">{% if top %}{{ top.final_score }}%{% else %}—{% endif %}</div>
+          {% endwith %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── JOB DESCRIPTION PREVIEW ── -->
+  <div class="app-card mb-4 fade-in">
+    <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Job Description</div>
+    <div style="font-size:.9rem;color:#94A3B8;line-height:1.8;max-height:120px;overflow:hidden;position:relative" id="jd-preview">
+      {{ session.job_description }}
+    </div>
+    <button onclick="toggleJD()" id="jd-toggle" style="background:none;border:none;color:#93C5FD;font-size:.82rem;cursor:pointer;margin-top:8px;padding:0">
+      Show full description ▼
+    </button>
+  </div>
+
+  <!-- ── CANDIDATES TABLE ── -->
+  <div class="app-card fade-in">
+    <div style="font-size:1rem;font-weight:700;margin-bottom:16px">All Candidates — Ranked</div>
+    <div class="table-responsive">
+      <table class="app-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Resume</th>
+            <th>Email</th>
+            <th>Experience</th>
+            <th>Skills</th>
+            <th>AI Score</th>
+            <th>Keywords</th>
+            <th>Final</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in results %}
+          <tr style="cursor:pointer" onclick="window.location='{% url 'admin_resume_detail' r.id %}'">
+            <td><span style="font-family:monospace;font-weight:700;color:#64748B">#{{ r.rank }}</span></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="width:32px;height:32px;border-radius:50%;background:rgba(37,99,235,.2);color:#93C5FD;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex-shrink:0">
+                  {{ r.filename|slice:":1"|upper }}
+                </div>
+                <span style="font-weight:500;font-size:.9rem">{{ r.filename }}</span>
+              </div>
+            </td>
+            <td style="color:#94A3B8;font-size:.85rem">{{ r.email }}</td>
+            <td style="color:#94A3B8;font-size:.85rem">{{ r.experience }}</td>
+            <td>
+              {% for skill in r.skills_list|slice:":2" %}
+              <span style="background:rgba(37,99,235,.15);color:#93C5FD;padding:1px 7px;border-radius:10px;font-size:.72rem;margin:1px;display:inline-block">{{ skill }}</span>
+              {% endfor %}
+              {% if r.skills_list|length > 2 %}
+              <span style="color:#64748B;font-size:.72rem">+{{ r.skills_list|length|add:"-2" }}</span>
+              {% endif %}
+            </td>
+            <td><span style="font-family:monospace;font-size:.85rem;color:#93C5FD">{{ r.ai_score }}%</span></td>
+            <td><span style="font-family:monospace;font-size:.85rem;color:#A78BFA">{{ r.keyword_score }}%</span></td>
+            <td>
+              <span style="font-family:monospace;font-weight:700;color:{% if r.final_score >= 75 %}#10B981{% elif r.final_score >= 50 %}#F59E0B{% elif r.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %}">
+                {{ r.final_score }}%
+              </span>
+            </td>
+            <td>
+              <span class="score-badge {% if r.final_score >= 75 %}strong{% elif r.final_score >= 50 %}good{% elif r.final_score >= 30 %}partial{% else %}weak{% endif %}">
+                {{ r.match_label }}
+              </span>
+            </td>
+            <td onclick="event.stopPropagation()">
+              <a href="{% url 'admin_resume_detail' r.id %}" style="color:#93C5FD;text-decoration:none;font-size:.82rem">
+                View <i class="bi bi-arrow-right"></i>
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="10" style="text-align:center;padding:32px;color:#64748B">No results in this session.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let expanded = false;
+function toggleJD() {
+  const preview = document.getElementById('jd-preview');
+  const btn = document.getElementById('jd-toggle');
+  expanded = !expanded;
+  preview.style.maxHeight = expanded ? 'none' : '120px';
+  btn.textContent = expanded ? 'Show less ▲' : 'Show full description ▼';
+}
+</script>
+{% endblock %}

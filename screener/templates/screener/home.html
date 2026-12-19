@@ -1,0 +1,193 @@
+{% extends "screener/base.html" %}
+
+{% block title %}AI Resume Screener — Screen Candidates{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- ── PAGE HEADER ── -->
+  <div class="page-header fade-in">
+    <div class="row align-items-center">
+      <div class="col-lg-7">
+        <h1>🔍 Screen Resumes with AI</h1>
+        <p>Paste a job description, upload candidate resumes, and get instant ranked match scores powered by TF-IDF machine learning.</p>
+      </div>
+      <div class="col-lg-5">
+        <!-- HOW IT WORKS — quick visual guide -->
+        <div class="d-flex gap-3 justify-content-lg-end mt-3 mt-lg-0">
+          {% for step in "123" %}
+          <div class="text-center" style="min-width: 72px;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(37,99,235,0.15); border: 1px solid rgba(37,99,235,0.3); display: flex; align-items: center; justify-content: center; margin: 0 auto 6px; font-size: 18px;">
+              {% if forloop.first %}📋{% elif forloop.last %}🏆{% else %}📄{% endif %}
+            </div>
+            <div style="font-size: 0.72rem; color: var(--text-muted);">
+              {% if forloop.first %}Paste JD{% elif forloop.last %}Get Scores{% else %}Upload CVs{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FORM ── -->
+  <!-- WHY method="post" enctype="multipart/form-data"?
+       Files can't be sent via normal form POST — they need multipart encoding.
+       Without enctype="multipart/form-data", Django receives empty FILES dict. -->
+  <form method="post" enctype="multipart/form-data" id="screening-form">
+    {% csrf_token %}
+    <!-- WHY csrf_token? Django requires this hidden field on every POST form
+         to prevent Cross-Site Request Forgery attacks. Always include it. -->
+
+    <div class="row g-4 fade-in">
+
+      <!-- LEFT: Job Description inputs -->
+      <div class="col-lg-6">
+        <div class="app-card h-100">
+          <div class="section-title mb-1">Job Details</div>
+          <div class="section-subtitle">Enter the role you're hiring for</div>
+
+          <!-- Job Title -->
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.job_title.id_for_label }}">
+              {{ form.job_title.label }}
+            </label>
+            {{ form.job_title }}
+            {% if form.job_title.errors %}
+              <div class="text-danger mt-1" style="font-size:0.82rem;">{{ form.job_title.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text">{{ form.job_title.help_text }}</div>
+          </div>
+
+          <!-- Job Description -->
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.job_description.id_for_label }}">
+              {{ form.job_description.label }}
+            </label>
+            {{ form.job_description }}
+            {% if form.job_description.errors %}
+              <div class="text-danger mt-1" style="font-size:0.82rem;">{{ form.job_description.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text mt-1">{{ form.job_description.help_text }}</div>
+          </div>
+
+          <!-- Word count hint -->
+          <div id="jd-word-count" style="font-size: 0.78rem; color: var(--text-muted);">0 words</div>
+        </div>
+      </div>
+
+      <!-- RIGHT: File upload + submit -->
+      <div class="col-lg-6">
+        <div class="app-card h-100 d-flex flex-column">
+          <div class="section-title mb-1">Upload Resumes</div>
+          <div class="section-subtitle">Select all candidate files at once</div>
+
+          <!-- File input -->
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.resumes.id_for_label }}">{{ form.resumes.label }}</label>
+            {{ form.resumes }}
+            {% if form.resumes.errors %}
+              <div class="text-danger mt-1" style="font-size:0.82rem;">{{ form.resumes.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text mt-1">{{ form.resumes.help_text }}</div>
+          </div>
+
+          <!-- Selected files preview -->
+          <div id="file-list" style="display:none;" class="mb-4">
+            <div class="form-label mb-2">Selected files:</div>
+            <div id="file-items"></div>
+          </div>
+
+          <!-- Scoring explainer -->
+          <div style="background: rgba(37,99,235,0.07); border: 1px solid rgba(37,99,235,0.2); border-radius: var(--radius-md); padding: 16px; margin-top: auto; margin-bottom: 24px;">
+            <div style="font-size: 0.82rem; color: #93C5FD; font-weight: 600; margin-bottom: 10px;">
+              📊 How Scoring Works
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.7;">
+              <div class="d-flex justify-content-between mb-1">
+                <span>TF-IDF Semantic Similarity</span>
+                <strong style="color: var(--text-primary);">70%</strong>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span>Keyword Coverage</span>
+                <strong style="color: var(--text-primary);">30%</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Submit button -->
+          <button type="submit" class="btn-brand w-100" id="submit-btn">
+            <i class="bi bi-cpu me-2"></i> Screen Resumes
+          </button>
+        </div>
+      </div>
+
+    </div><!-- /row -->
+
+    <!-- Score legend -->
+    <div class="row g-3 mt-2 fade-in">
+      {% for label, color, icon, desc in score_legend %}
+      <div class="col-6 col-md-3">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px 16px;">
+          <div class="score-badge {{ color }} mb-2">{{ icon }} {{ label }}</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">{{ desc }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── LIVE WORD COUNT ──────────────────────────────────────────────────────────
+const jdField   = document.getElementById('id_job_description');
+const wordCount = document.getElementById('jd-word-count');
+
+function updateWordCount() {
+  const words = jdField.value.trim().split(/\s+/).filter(w => w).length;
+  const color = words >= 20 ? '#10B981' : '#F59E0B';
+  wordCount.innerHTML = `<span style="color:${color}">${words} words</span> ${words < 20 ? '(minimum 20 required)' : '✓'}`;
+}
+jdField.addEventListener('input', updateWordCount);
+
+// ── FILE LIST PREVIEW ────────────────────────────────────────────────────────
+const fileInput = document.getElementById('id_resumes');
+const fileList  = document.getElementById('file-list');
+const fileItems = document.getElementById('file-items');
+
+fileInput.addEventListener('change', function () {
+  const files = Array.from(this.files);
+  if (files.length === 0) { fileList.style.display = 'none'; return; }
+  fileList.style.display = 'block';
+  fileItems.innerHTML = files.map(f => `
+    <div style="display:flex; align-items:center; gap:8px; padding:6px 10px;
+                background:rgba(255,255,255,0.04); border-radius:6px; margin-bottom:4px; font-size:0.83rem;">
+      <span style="color:#60A5FA;">📄</span>
+      <span style="color:var(--text-primary);">${f.name}</span>
+      <span style="color:var(--text-muted); margin-left:auto;">${(f.size/1024).toFixed(0)} KB</span>
+    </div>`
+  ).join('');
+});
+
+// ── SHOW LOADING OVERLAY ON SUBMIT ─────────────────────────────────────────
+document.getElementById('screening-form').addEventListener('submit', function (e) {
+  // Basic client-side guard before sending to server
+  const jd = jdField.value.trim();
+  const files = fileInput.files;
+  if (jd.split(/\s+/).filter(w=>w).length < 20) {
+    e.preventDefault();
+    alert('Please enter at least 20 words in the job description.');
+    return;
+  }
+  if (files.length === 0) {
+    e.preventDefault();
+    alert('Please upload at least one resume file.');
+    return;
+  }
+  document.getElementById('loading-overlay').style.display = 'flex';
+});
+</script>
+{% endblock %}

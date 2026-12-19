@@ -1,0 +1,292 @@
+{% extends "screener/base.html" %}
+{% block title %}Admin Panel — ResumeAI{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+
+  <!-- ── PAGE HEADER ── -->
+  <div class="page-header fade-in">
+    <div class="row align-items-center">
+      <div class="col">
+        <div style="font-size:.8rem;color:#64748B;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em">
+          Admin Panel
+        </div>
+        <h1>Resume Database</h1>
+        <p>Search, filter and review all screened candidates across every session.</p>
+      </div>
+      <div class="col-auto d-flex gap-2 flex-wrap">
+        <a href="{% url 'admin_panel' %}" style="text-decoration:none;padding:8px 16px;border:1px solid #334155;color:#94A3B8;border-radius:8px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-arrow-clockwise"></i> Reset Filters
+        </a>
+        <a href="{% url 'home' %}" class="btn-brand" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:8px 18px;font-size:.875rem">
+          <i class="bi bi-plus-lg"></i> New Screening
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SUMMARY STATS ── -->
+  <div class="row g-3 mb-4 fade-in">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(37,99,235,.15)">📄</div>
+        <div>
+          <div class="stat-label">Total Resumes</div>
+          <div class="stat-value">{{ total_resumes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(139,92,246,.15)">📋</div>
+        <div>
+          <div class="stat-label">Total Sessions</div>
+          <div class="stat-value">{{ total_sessions }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(16,185,129,.15)">🏆</div>
+        <div>
+          <div class="stat-label">Strong Matches</div>
+          <div class="stat-value" style="color:#10B981">{{ strong_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(245,158,11,.15)">📊</div>
+        <div>
+          <div class="stat-label">Overall Avg Score</div>
+          <div class="stat-value">{{ avg_score }}%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SEARCH + FILTERS ── -->
+  <div class="app-card mb-4 fade-in">
+    <form method="get" id="filter-form">
+      <div class="row g-3 align-items-end">
+
+        <!-- Search box -->
+        <div class="col-md-4">
+          <label class="form-label">Search Resumes</label>
+          <div style="position:relative">
+            <i class="bi bi-search" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#64748B;font-size:14px;pointer-events:none"></i>
+            <input
+              type="text"
+              name="q"
+              value="{{ query }}"
+              class="form-control"
+              placeholder="Name, email, skill, job title..."
+              style="padding-left:40px"
+              id="search-input"
+            >
+          </div>
+        </div>
+
+        <!-- Match label filter -->
+        <div class="col-md-2">
+          <label class="form-label">Match Status</label>
+          <select name="label" class="form-control form-select" onchange="this.form.submit()">
+            <option value="">All statuses</option>
+            <option value="Strong Match"  {% if label_filter == 'Strong Match'  %}selected{% endif %}>Strong Match</option>
+            <option value="Good Match"    {% if label_filter == 'Good Match'    %}selected{% endif %}>Good Match</option>
+            <option value="Partial Match" {% if label_filter == 'Partial Match' %}selected{% endif %}>Partial Match</option>
+            <option value="Weak Match"    {% if label_filter == 'Weak Match'    %}selected{% endif %}>Weak Match</option>
+          </select>
+        </div>
+
+        <!-- Session filter -->
+        <div class="col-md-3">
+          <label class="form-label">Job Role / Session</label>
+          <select name="session" class="form-control form-select" onchange="this.form.submit()">
+            <option value="">All sessions</option>
+            {% for s in all_sessions %}
+            <option value="{{ s.id }}" {% if session_filter == s.id|stringformat:"s" %}selected{% endif %}>
+              {{ s.job_title }} ({{ s.created_at|date:"d M Y" }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Sort -->
+        <div class="col-md-2">
+          <label class="form-label">Sort By</label>
+          <select name="sort" class="form-control form-select" onchange="this.form.submit()">
+            <option value="-final_score" {% if sort_by == '-final_score' %}selected{% endif %}>Score (High → Low)</option>
+            <option value="final_score"  {% if sort_by == 'final_score'  %}selected{% endif %}>Score (Low → High)</option>
+            <option value="filename"     {% if sort_by == 'filename'     %}selected{% endif %}>Name (A → Z)</option>
+            <option value="-filename"    {% if sort_by == '-filename'    %}selected{% endif %}>Name (Z → A)</option>
+            <option value="rank"         {% if sort_by == 'rank'         %}selected{% endif %}>Rank (Best first)</option>
+          </select>
+        </div>
+
+        <!-- Search button -->
+        <div class="col-md-1">
+          <button type="submit" class="btn-brand w-100" style="padding:12px">
+            <i class="bi bi-search"></i>
+          </button>
+        </div>
+
+      </div>
+    </form>
+
+    <!-- Active filter chips -->
+    {% if query or label_filter or session_filter %}
+    <div style="margin-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:.8rem;color:#64748B">Active filters:</span>
+      {% if query %}
+      <span style="background:rgba(37,99,235,.15);color:#93C5FD;padding:3px 12px;border-radius:20px;font-size:.78rem;display:inline-flex;align-items:center;gap:6px">
+        Search: "{{ query }}"
+        <a href="?label={{ label_filter }}&session={{ session_filter }}&sort={{ sort_by }}" style="color:inherit;text-decoration:none;font-weight:700">×</a>
+      </span>
+      {% endif %}
+      {% if label_filter %}
+      <span style="background:rgba(16,185,129,.15);color:#10B981;padding:3px 12px;border-radius:20px;font-size:.78rem;display:inline-flex;align-items:center;gap:6px">
+        {{ label_filter }}
+        <a href="?q={{ query }}&session={{ session_filter }}&sort={{ sort_by }}" style="color:inherit;text-decoration:none;font-weight:700">×</a>
+      </span>
+      {% endif %}
+      {% if session_filter %}
+      <span style="background:rgba(139,92,246,.15);color:#A78BFA;padding:3px 12px;border-radius:20px;font-size:.78rem;display:inline-flex;align-items:center;gap:6px">
+        Session filter active
+        <a href="?q={{ query }}&label={{ label_filter }}&sort={{ sort_by }}" style="color:inherit;text-decoration:none;font-weight:700">×</a>
+      </span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ── RESULTS TABLE ── -->
+  <div class="app-card fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <span style="font-size:1rem;font-weight:700">Candidates</span>
+        <span style="margin-left:10px;background:rgba(37,99,235,.15);color:#93C5FD;padding:2px 10px;border-radius:12px;font-size:.78rem">
+          {{ result_count }} result{{ result_count|pluralize }}
+        </span>
+      </div>
+      {% if query or label_filter or session_filter %}
+      <span style="font-size:.82rem;color:#64748B">Filtered from {{ total_resumes }} total</span>
+      {% endif %}
+    </div>
+
+    <div class="table-responsive">
+      <table class="app-table" style="width:100%">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Resume / Candidate</th>
+            <th>Job Role</th>
+            <th>Email</th>
+            <th>Experience</th>
+            <th>Skills</th>
+            <th>Score</th>
+            <th>Status</th>
+            <th>Date</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in resumes %}
+          <tr style="cursor:pointer" onclick="window.location='{% url 'admin_resume_detail' r.id %}'">
+
+            <td>
+              <span style="font-family:monospace;font-weight:700;color:#64748B">{{ r.rank }}</span>
+            </td>
+
+            <!-- Filename with first-letter avatar -->
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="width:36px;height:36px;border-radius:50%;background:rgba(37,99,235,.2);color:#93C5FD;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex-shrink:0">
+                  {{ r.filename|slice:":1"|upper }}
+                </div>
+                <div>
+                  <div style="font-weight:500;font-size:.9rem;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.filename }}</div>
+                  <div style="font-size:.75rem;color:#64748B">{{ r.phone }}</div>
+                </div>
+              </div>
+            </td>
+
+            <td>
+              <a href="{% url 'admin_session_detail' r.session.id %}" onclick="event.stopPropagation()" style="color:#A78BFA;text-decoration:none;font-size:.85rem;font-weight:500">
+                {{ r.session.job_title|truncatechars:28 }}
+              </a>
+              <div style="font-size:.75rem;color:#64748B">{{ r.session.created_at|date:"d M Y" }}</div>
+            </td>
+
+            <td style="color:#94A3B8;font-size:.85rem">{{ r.email|truncatechars:24 }}</td>
+
+            <td style="color:#94A3B8;font-size:.85rem">{{ r.experience }}</td>
+
+            <!-- Skills preview — show first 3 -->
+            <td>
+              {% for skill in r.skills_list|slice:":3" %}
+              <span style="background:rgba(37,99,235,.15);color:#93C5FD;padding:1px 8px;border-radius:10px;font-size:.72rem;margin:1px;display:inline-block">{{ skill }}</span>
+              {% endfor %}
+              {% if r.skills_list|length > 3 %}
+              <span style="color:#64748B;font-size:.72rem">+{{ r.skills_list|length|add:"-3" }} more</span>
+              {% endif %}
+            </td>
+
+            <!-- Score bar -->
+            <td style="min-width:110px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="flex:1;background:#1E293B;border-radius:6px;height:6px;overflow:hidden;min-width:60px">
+                  <div style="height:100%;border-radius:6px;width:{{ r.score_int }}%;background:{% if r.final_score >= 75 %}#10B981{% elif r.final_score >= 50 %}#F59E0B{% elif r.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %}"></div>
+                </div>
+                <span style="font-family:monospace;font-size:.85rem;font-weight:600;color:{% if r.final_score >= 75 %}#10B981{% elif r.final_score >= 50 %}#F59E0B{% elif r.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %}">
+                  {{ r.final_score }}%
+                </span>
+              </div>
+            </td>
+
+            <td>
+              <span class="score-badge {% if r.final_score >= 75 %}strong{% elif r.final_score >= 50 %}good{% elif r.final_score >= 30 %}partial{% else %}weak{% endif %}">
+                {{ r.match_label }}
+              </span>
+            </td>
+
+            <td style="color:#64748B;font-size:.82rem;white-space:nowrap">
+              {{ r.session.created_at|date:"d M Y" }}
+            </td>
+
+            <td onclick="event.stopPropagation()">
+              <a href="{% url 'admin_resume_detail' r.id %}" style="color:#93C5FD;text-decoration:none;font-size:.82rem;padding:4px 10px;border:1px solid rgba(37,99,235,.3);border-radius:6px;white-space:nowrap">
+                View <i class="bi bi-arrow-right"></i>
+              </a>
+            </td>
+
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="10" style="text-align:center;padding:48px;color:#64748B">
+              <div style="font-size:2rem;margin-bottom:12px">🔍</div>
+              <div style="font-weight:500;margin-bottom:6px">No resumes found</div>
+              <div style="font-size:.85rem">Try adjusting your search or filters</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Live search with 400ms debounce — submits form as user types
+let debounceTimer;
+document.getElementById('search-input').addEventListener('input', function() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    document.getElementById('filter-form').submit();
+  }, 400);
+});
+</script>
+{% endblock %}

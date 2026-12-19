@@ -1,0 +1,125 @@
+{% extends "screener/base.html" %}
+{% block title %}Admin Login — ResumeAI{% endblock %}
+
+{% block content %}
+<div style="min-height:70vh;display:flex;align-items:center;justify-content:center;padding:40px 16px">
+  <div style="width:100%;max-width:400px">
+
+    <!-- Lock icon -->
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="width:64px;height:64px;background:rgba(139,92,246,.15);border:1px solid rgba(139,92,246,.3);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px">
+        🔐
+      </div>
+      <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:6px">Admin Panel Login</h1>
+      <p style="color:#64748B;font-size:.88rem">
+        Only authorised staff accounts can access the admin panel.
+        <br>Use your superuser credentials to sign in.
+      </p>
+    </div>
+
+    <!-- What is admin panel — explanation -->
+    <div style="background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:12px;padding:14px 16px;margin-bottom:20px">
+      <div style="font-size:.78rem;font-weight:600;color:#C4B5FD;margin-bottom:8px">
+        <i class="bi bi-info-circle"></i> What the Admin Panel gives you
+      </div>
+      <div style="font-size:.78rem;color:#94A3B8;line-height:1.8">
+        • Search &amp; browse all screened resumes across every session<br>
+        • Filter candidates by match score, job role, or skill<br>
+        • View full keyword gap analysis for any resume<br>
+        • Delete sessions or individual resume records<br>
+        • See total stats — all resumes, sessions, average scores
+      </div>
+    </div>
+
+    <!-- Error message -->
+    {% if error %}
+    <div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:12px 14px;margin-bottom:16px;color:#FCA5A5;font-size:.85rem">
+      <i class="bi bi-exclamation-triangle"></i> {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Login form -->
+    <div class="app-card">
+      <form method="post">
+        {% csrf_token %}
+
+        <div class="mb-4">
+          <label class="form-label" for="username">Username</label>
+          <input
+            type="text"
+            name="username"
+            id="username"
+            class="form-control"
+            placeholder="Enter your admin username"
+            autocomplete="username"
+            required
+            autofocus
+          >
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label" for="password">Password</label>
+          <div style="position:relative">
+            <input
+              type="password"
+              name="password"
+              id="password"
+              class="form-control"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+              style="padding-right:44px"
+            >
+            <!-- Show/hide password toggle -->
+            <button type="button"
+              onclick="togglePwd()"
+              style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#64748B;cursor:pointer;font-size:16px"
+              id="pwd-toggle">
+              <i class="bi bi-eye" id="eye-icon"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-brand w-100" style="padding:13px;font-size:1rem;justify-content:center">
+          <i class="bi bi-shield-lock-fill"></i> Sign In to Admin Panel
+        </button>
+      </form>
+    </div>
+
+    <!-- How to create admin account -->
+    <div style="text-align:center;margin-top:16px">
+      <div style="font-size:.78rem;color:#475569;line-height:1.7">
+        Don't have an account?
+        <br>Run this command in your VS Code terminal:
+        <div style="background:#0F172A;border:1px solid #334155;border-radius:8px;padding:8px 14px;margin-top:8px;font-family:monospace;font-size:.82rem;color:#93C5FD;text-align:left">
+          python manage.py createsuperuser
+        </div>
+      </div>
+    </div>
+
+    <!-- Back to main site -->
+    <div style="text-align:center;margin-top:20px">
+      <a href="{% url 'home' %}" style="color:#64748B;font-size:.82rem;text-decoration:none">
+        <i class="bi bi-arrow-left"></i> Back to Resume Screener
+      </a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function togglePwd() {
+  const pwd  = document.getElementById('password');
+  const icon = document.getElementById('eye-icon');
+  if (pwd.type === 'password') {
+    pwd.type = 'text';
+    icon.className = 'bi bi-eye-slash';
+  } else {
+    pwd.type = 'password';
+    icon.className = 'bi bi-eye';
+  }
+}
+</script>
+{% endblock %}

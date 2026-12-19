@@ -1,0 +1,252 @@
+{% extends "screener/base.html" %}
+{% block title %}Job Role Predictor — ResumeAI{% endblock %}
+
+{% block extra_head %}
+<style>
+  .role-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin-bottom:12px;transition:border-color .2s}
+  .role-card:hover{border-color:#475569}
+  .role-card.top-role{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.04)}
+  .role-bar-outer{background:#0F172A;border-radius:8px;height:8px;flex:1;overflow:hidden}
+  .role-bar-inner{height:100%;border-radius:8px;transition:width 1.2s ease}
+  .diff-box{background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:12px;padding:14px 16px;margin-bottom:20px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- ══ PAGE HEADER ══ -->
+  <div class="page-header fade-in">
+    <div class="row align-items-start">
+      <div class="col-lg-8">
+        <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:20px;padding:4px 14px;font-size:.78rem;font-weight:600;color:#34D399;margin-bottom:12px">
+          <i class="bi bi-stars"></i> Separate Feature — Job Role Predictor
+        </div>
+        <h1>🎯 Job Role Predictor</h1>
+        <p style="max-width:580px">
+          Enter a candidate's skills, experience, or bio text. The AI analyses what they know
+          and predicts the <strong style="color:#F1F5F9">top 5 job roles</strong> that best match their profile —
+          helping recruiters place candidates in the right roles.
+        </p>
+      </div>
+      <div class="col-lg-4 d-flex justify-content-lg-end pt-lg-2">
+        <a href="{% url 'predictor_history' %}" style="text-decoration:none;padding:8px 16px;border:1px solid #334155;color:#94A3B8;border-radius:8px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-clock-history"></i> Prediction History
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ HOW THIS IS DIFFERENT FROM SCREENING ══ -->
+  <div class="diff-box fade-in">
+    <div style="font-size:.82rem;font-weight:700;color:#C4B5FD;margin-bottom:10px">
+      <i class="bi bi-info-circle"></i> How this page is different from "Screen Resumes"
+    </div>
+    <div class="row g-3" style="font-size:.8rem;color:#94A3B8">
+      <div class="col-md-6">
+        <div style="background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.2);border-radius:10px;padding:12px 14px">
+          <div style="color:#93C5FD;font-weight:600;margin-bottom:6px">📋 Screen Resumes (other page)</div>
+          You have a <strong style="color:#F1F5F9">specific job opening</strong>.<br>
+          You upload multiple candidate CVs.<br>
+          The AI ranks which candidates best fit <em>your job</em>.
+          <div style="margin-top:8px;color:#64748B">→ Many resumes vs One job</div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);border-radius:10px;padding:12px 14px">
+          <div style="color:#34D399;font-weight:600;margin-bottom:6px">🎯 Job Predictor (this page)</div>
+          You have <strong style="color:#F1F5F9">one candidate</strong> whose skills you know.<br>
+          You type their skills or paste their bio.<br>
+          The AI suggests which job roles suit them best.
+          <div style="margin-top:8px;color:#64748B">→ One candidate vs Many job roles</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 fade-in">
+
+    <!-- ══ LEFT: INPUT FORM ══ -->
+    <div class="col-lg-5">
+      <div class="app-card h-100">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+          <div style="width:38px;height:38px;background:rgba(16,185,129,.12);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px">🎯</div>
+          <div>
+            <div style="font-size:1rem;font-weight:700">Candidate Profile</div>
+            <div style="font-size:.78rem;color:#64748B">Enter skills or paste a bio/summary</div>
+          </div>
+        </div>
+
+        {% if error %}
+        <div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:11px 14px;margin-bottom:14px;color:#FCA5A5;font-size:.83rem">
+          <i class="bi bi-exclamation-triangle"></i> {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="post">
+          {% csrf_token %}
+
+          <!-- Candidate name -->
+          <div class="mb-4">
+            <label class="form-label" for="candidate_name">Candidate Name (optional)</label>
+            <input type="text" name="candidate_name" id="candidate_name"
+              class="form-control"
+              placeholder="e.g. Rahul Sharma"
+              value="{{ candidate_name }}">
+            <div style="font-size:.75rem;color:#64748B;margin-top:5px">
+              Used for saving and identifying in history
+            </div>
+          </div>
+
+          <!-- Skills / bio -->
+          <div class="mb-4">
+            <label class="form-label" for="candidate_skills">Skills / Experience / Bio</label>
+
+            <!-- What to type here -->
+            <div style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);border-radius:9px;padding:11px 13px;margin-bottom:10px;font-size:.77rem;color:#94A3B8;line-height:1.7">
+              <strong style="color:#34D399">What to enter:</strong><br>
+              • List skills: <em style="color:#F1F5F9">Python, Django, Machine Learning, SQL, AWS</em><br>
+              • Or paste bio: <em style="color:#F1F5F9">5 years Python developer, built REST APIs, worked with ML models...</em><br>
+              • Or paste resume summary — the more detail the better
+            </div>
+
+            <textarea name="candidate_skills" id="candidate_skills"
+              class="form-control"
+              rows="9"
+              placeholder="Examples:
+• Python, Django, REST API, PostgreSQL, Docker, AWS, Git, Agile
+• 3 years experience in data analysis using Python, pandas, SQL. Built dashboards in Power BI.
+• Frontend developer with React, TypeScript, CSS, Figma, REST APIs">{{ candidate_skills }}</textarea>
+
+            <div id="skill-word-count" style="font-size:.75rem;color:#64748B;margin-top:5px">0 words</div>
+          </div>
+
+          <button type="submit" class="btn-green w-100" style="padding:13px;font-size:1rem;justify-content:center">
+            <i class="bi bi-stars"></i> Predict Best Job Roles
+          </button>
+        </form>
+
+        <!-- Instructions -->
+        <div style="margin-top:16px;background:rgba(255,255,255,.03);border-radius:10px;padding:14px;font-size:.78rem;color:#64748B;line-height:1.8">
+          <strong style="color:#94A3B8">How the prediction works:</strong><br>
+          The AI compares the candidate's skills against descriptions of 20 different job roles
+          using TF-IDF similarity. The role whose description best matches the candidate's text
+          gets the highest score.
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ RIGHT: RESULTS ══ -->
+    <div class="col-lg-7">
+
+      {% if prediction_results %}
+      <!-- Detected skills -->
+      {% if detected_skills %}
+      <div class="app-card mb-3">
+        <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;font-weight:600">
+          Skills we detected in the input
+        </div>
+        {% for skill in detected_skills %}
+        <span class="pill pill-skill">{{ skill }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Top prediction highlight -->
+      <div style="background:rgba(16,185,129,.07);border:2px solid rgba(16,185,129,.35);border-radius:14px;padding:18px 22px;margin-bottom:16px">
+        <div style="font-size:.75rem;color:#34D399;font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">
+          ⭐ Best Role Match for {{ saved_prediction.candidate_name }}
+        </div>
+        <div style="font-size:1.6rem;font-weight:700;color:#F1F5F9;margin-bottom:4px">
+          {{ prediction_results.0.role }}
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="score-badge strong">{{ prediction_results.0.label }}</span>
+          <span style="font-family:monospace;font-size:1.1rem;font-weight:700;color:#10B981">
+            {{ prediction_results.0.score }}% match
+          </span>
+        </div>
+      </div>
+
+      <!-- All 5 predicted roles -->
+      <div class="app-card">
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:14px">Top 5 Matching Job Roles</div>
+
+        {% for role in prediction_results %}
+        <div class="role-card {% if forloop.first %}top-role{% endif %}">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <!-- Rank badge -->
+              <div style="width:28px;height:28px;border-radius:50%;
+                background:{% if forloop.counter == 1 %}rgba(16,185,129,.2){% elif forloop.counter == 2 %}rgba(245,158,11,.15){% else %}rgba(255,255,255,.06){% endif %};
+                display:flex;align-items:center;justify-content:center;
+                font-size:.8rem;font-weight:700;flex-shrink:0;
+                color:{% if forloop.counter == 1 %}#10B981{% elif forloop.counter == 2 %}#F59E0B{% else %}#64748B{% endif %}">
+                {{ forloop.counter }}
+              </div>
+              <div>
+                <div style="font-weight:600;font-size:.95rem">{{ role.role }}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="score-badge {{ role.color }}">{{ role.label }}</span>
+              <span style="font-family:monospace;font-weight:700;font-size:.95rem;
+                color:{% if role.score >= 60 %}#10B981{% elif role.score >= 40 %}#F59E0B{% elif role.score >= 20 %}#60A5FA{% else %}#EF4444{% endif %}">
+                {{ role.score }}%
+              </span>
+            </div>
+          </div>
+          <!-- Score bar -->
+          <div class="role-bar-outer">
+            <div class="role-bar-inner"
+              style="width:{{ role.score }}%;
+                background:{% if role.score >= 60 %}#10B981{% elif role.score >= 40 %}#F59E0B{% elif role.score >= 20 %}#60A5FA{% else %}#EF4444{% endif %}">
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Score legend -->
+      <div class="row g-2 mt-1">
+        <div class="col-6 col-md-3"><div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px"><span class="score-badge strong" style="font-size:.7rem">Strong Fit</span><div style="font-size:.72rem;color:#64748B;margin-top:4px">60%+ — Ideal role</div></div></div>
+        <div class="col-6 col-md-3"><div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px"><span class="score-badge good" style="font-size:.7rem">Good Fit</span><div style="font-size:.72rem;color:#64748B;margin-top:4px">40–59% — Suitable</div></div></div>
+        <div class="col-6 col-md-3"><div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px"><span class="score-badge partial" style="font-size:.7rem">Possible Fit</span><div style="font-size:.72rem;color:#64748B;margin-top:4px">20–39% — May work</div></div></div>
+        <div class="col-6 col-md-3"><div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px"><span class="score-badge weak" style="font-size:.7rem">Weak Fit</span><div style="font-size:.72rem;color:#64748B;margin-top:4px">Below 20%</div></div></div>
+      </div>
+
+      {% else %}
+      <!-- Empty state -->
+      <div class="app-card h-100" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;text-align:center">
+        <div style="font-size:3.5rem;margin-bottom:16px">🎯</div>
+        <div style="font-size:1.1rem;font-weight:600;margin-bottom:8px">Results will appear here</div>
+        <div style="color:#64748B;font-size:.88rem;max-width:320px;line-height:1.6">
+          Enter a candidate's skills or bio on the left, then click
+          <strong style="color:#34D399">Predict Best Job Roles</strong>.
+          The AI will rank which roles they're best suited for.
+        </div>
+        <div style="margin-top:20px;font-size:.78rem;color:#475569">
+          20 job roles in the database · Powered by TF-IDF ML
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const skillsField = document.getElementById('candidate_skills');
+const wc = document.getElementById('skill-word-count');
+function updateCount() {
+  const n = skillsField.value.trim().split(/\s+/).filter(w => w).length;
+  wc.textContent = n + ' words' + (n < 5 ? ' (enter at least 5)' : ' ✓');
+  wc.style.color = n >= 5 ? '#10B981' : '#F59E0B';
+}
+skillsField.addEventListener('input', updateCount);
+updateCount();
+</script>
+{% endblock %}

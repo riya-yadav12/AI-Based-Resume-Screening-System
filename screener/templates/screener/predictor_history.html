@@ -1,0 +1,68 @@
+{% extends "screener/base.html" %}
+{% block title %}Prediction History — ResumeAI{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header fade-in">
+    <div class="row align-items-center">
+      <div class="col">
+        <h1>🕐 Job Prediction History</h1>
+        <p>All past job role predictions saved in the database.</p>
+      </div>
+      <div class="col-auto">
+        <a href="{% url 'job_predictor' %}" class="btn-green" style="text-decoration:none">
+          <i class="bi bi-stars"></i> New Prediction
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% if predictions %}
+  <div class="app-card fade-in">
+    <table class="app-table">
+      <thead>
+        <tr>
+          <th>Candidate</th>
+          <th>Top Predicted Role</th>
+          <th>Confidence</th>
+          <th>All Predicted Roles</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in predictions %}
+        <tr>
+          <td style="font-weight:600">{{ p.candidate_name }}</td>
+          <td>
+            <span style="background:rgba(16,185,129,.12);color:#34D399;padding:4px 12px;border-radius:20px;font-size:.82rem;font-weight:500">
+              {{ p.top_role }}
+            </span>
+          </td>
+          <td>
+            <span style="font-family:monospace;font-weight:700;color:{% if p.confidence_score >= 60 %}#10B981{% elif p.confidence_score >= 40 %}#F59E0B{% else %}#60A5FA{% endif %}">
+              {{ p.confidence_score }}%
+            </span>
+          </td>
+          <td style="font-size:.82rem;color:#94A3B8">
+            {% for role in p.roles_list|slice:":3" %}
+              <span style="background:rgba(255,255,255,.05);border-radius:6px;padding:2px 8px;margin-right:3px">{{ role }}</span>
+            {% endfor %}
+          </td>
+          <td style="color:#64748B;font-size:.82rem">{{ p.created_at|date:"d M Y, H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="app-card text-center fade-in" style="padding:60px 32px">
+    <div style="font-size:3rem;margin-bottom:16px">🎯</div>
+    <div style="font-size:1.1rem;font-weight:700;margin-bottom:8px">No predictions yet</div>
+    <div style="color:#64748B;margin-bottom:24px">Run your first job prediction to see history here.</div>
+    <a href="{% url 'job_predictor' %}" class="btn-green" style="text-decoration:none;display:inline-block">
+      <i class="bi bi-stars"></i> Start Predicting
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

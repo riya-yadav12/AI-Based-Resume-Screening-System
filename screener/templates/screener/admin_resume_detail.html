@@ -1,0 +1,225 @@
+{% extends "screener/base.html" %}
+{% block title %}{{ resume.filename }} — Admin{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- ── BREADCRUMB ── -->
+  <div style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:#64748B;margin-top:24px;margin-bottom:20px">
+    <a href="{% url 'admin_panel' %}" style="color:#93C5FD;text-decoration:none">Admin Panel</a>
+    <span>›</span>
+    <a href="{% url 'admin_session_detail' resume.session.id %}" style="color:#93C5FD;text-decoration:none">{{ resume.session.job_title }}</a>
+    <span>›</span>
+    <span style="color:#F1F5F9">{{ resume.filename }}</span>
+  </div>
+
+  <!-- ── HEADER ── -->
+  <div class="fade-in" style="margin-bottom:28px">
+    <div class="row align-items-center">
+      <div class="col">
+        <!-- Avatar + name -->
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(37,99,235,.2);color:#93C5FD;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex-shrink:0">
+            {{ resume.filename|slice:":1"|upper }}
+          </div>
+          <div>
+            <h1 style="font-size:1.5rem;margin-bottom:4px">{{ resume.filename }}</h1>
+            <div style="color:#64748B;font-size:.9rem">
+              Rank #{{ resume.rank }} in
+              <a href="{% url 'admin_session_detail' resume.session.id %}" style="color:#A78BFA;text-decoration:none">{{ resume.session.job_title }}</a>
+              &nbsp;·&nbsp; {{ resume.session.created_at|date:"d M Y" }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation + actions -->
+      <div class="col-auto d-flex gap-2 flex-wrap">
+        {% if prev_resume %}
+        <a href="{% url 'admin_resume_detail' prev_resume.id %}" style="text-decoration:none;padding:8px 14px;border:1px solid #334155;color:#94A3B8;border-radius:8px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+          <i class="bi bi-chevron-left"></i> Previous
+        </a>
+        {% endif %}
+        {% if next_resume %}
+        <a href="{% url 'admin_resume_detail' next_resume.id %}" style="text-decoration:none;padding:8px 14px;border:1px solid #334155;color:#94A3B8;border-radius:8px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+          Next <i class="bi bi-chevron-right"></i>
+        </a>
+        {% endif %}
+        <form method="post" style="display:inline" onsubmit="return confirm('Delete this resume result permanently?')">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete">
+          <button type="submit" style="padding:8px 14px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#F87171;border-radius:8px;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+            <i class="bi bi-trash"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 fade-in">
+
+    <!-- LEFT: Score + Contact -->
+    <div class="col-md-4">
+
+      <!-- Big score card -->
+      <div class="app-card text-center mb-3">
+        <div style="font-size:3.5rem;font-weight:700;line-height:1;color:{% if resume.final_score >= 75 %}#10B981{% elif resume.final_score >= 50 %}#F59E0B{% elif resume.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %}">
+          {{ resume.final_score }}%
+        </div>
+        <div style="margin-top:8px">
+          <span class="score-badge {% if resume.final_score >= 75 %}strong{% elif resume.final_score >= 50 %}good{% elif resume.final_score >= 30 %}partial{% else %}weak{% endif %}">
+            {{ resume.match_label }}
+          </span>
+        </div>
+        <!-- Score breakdown bars -->
+        <div style="margin-top:20px;text-align:left">
+          <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px">
+            <span style="color:#94A3B8">TF-IDF Score</span>
+            <span style="font-family:monospace;color:#93C5FD">{{ resume.ai_score }}%</span>
+          </div>
+          <div style="background:#1E293B;border-radius:6px;height:6px;margin-bottom:12px">
+            <div style="height:100%;border-radius:6px;width:{{ resume.ai_score }}%;background:#93C5FD"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px">
+            <span style="color:#94A3B8">Keyword Score</span>
+            <span style="font-family:monospace;color:#A78BFA">{{ resume.keyword_score }}%</span>
+          </div>
+          <div style="background:#1E293B;border-radius:6px;height:6px;margin-bottom:12px">
+            <div style="height:100%;border-radius:6px;width:{{ resume.keyword_score }}%;background:#A78BFA"></div>
+          </div>
+          <hr style="border-color:#334155">
+          <div style="display:flex;justify-content:space-between;font-size:.9rem">
+            <span style="color:#F1F5F9;font-weight:600">Final Score</span>
+            <span style="font-family:monospace;font-weight:700;color:{% if resume.final_score >= 75 %}#10B981{% elif resume.final_score >= 50 %}#F59E0B{% elif resume.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %}">
+              {{ resume.final_score }}%
+            </span>
+          </div>
+          <div style="font-size:.75rem;color:#64748B;margin-top:4px">70% AI + 30% Keywords</div>
+        </div>
+      </div>
+
+      <!-- Contact card -->
+      <div class="app-card">
+        <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px">Contact Information</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:32px;height:32px;background:rgba(255,255,255,.05);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <i class="bi bi-envelope" style="color:#64748B;font-size:14px"></i>
+            </div>
+            <div>
+              <div style="font-size:.75rem;color:#64748B">Email</div>
+              <div style="font-size:.9rem">{{ resume.email }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:32px;height:32px;background:rgba(255,255,255,.05);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <i class="bi bi-telephone" style="color:#64748B;font-size:14px"></i>
+            </div>
+            <div>
+              <div style="font-size:.75rem;color:#64748B">Phone</div>
+              <div style="font-size:.9rem">{{ resume.phone }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:32px;height:32px;background:rgba(255,255,255,.05);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <i class="bi bi-briefcase" style="color:#64748B;font-size:14px"></i>
+            </div>
+            <div>
+              <div style="font-size:.75rem;color:#64748B">Experience</div>
+              <div style="font-size:.9rem">{{ resume.experience }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:32px;height:32px;background:rgba(255,255,255,.05);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <i class="bi bi-trophy" style="color:#64748B;font-size:14px"></i>
+            </div>
+            <div>
+              <div style="font-size:.75rem;color:#64748B">Rank in session</div>
+              <div style="font-size:.9rem">#{{ resume.rank }} of {{ resume.session.total_resumes }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Skills + Keywords -->
+    <div class="col-md-8">
+
+      <!-- Detected Skills -->
+      {% if resume.skills_list %}
+      <div class="app-card mb-3">
+        <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px">
+          Skills Detected in Resume ({{ resume.skills_list|length }})
+        </div>
+        <div>
+          {% for skill in resume.skills_list %}
+          <span style="background:rgba(37,99,235,.15);color:#93C5FD;padding:4px 12px;border-radius:20px;font-size:.8rem;font-weight:500;margin:3px;display:inline-block">
+            {{ skill }}
+          </span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Keywords Found -->
+      <div class="app-card mb-3">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em">
+            JD Keywords Found
+          </div>
+          <span style="background:rgba(16,185,129,.15);color:#10B981;padding:2px 10px;border-radius:12px;font-size:.78rem;font-weight:500">
+            {{ resume.keywords_found_list|length }} matched
+          </span>
+        </div>
+        {% if resume.keywords_found_list %}
+        <div>
+          {% for kw in resume.keywords_found_list %}
+          <span style="background:rgba(16,185,129,.15);color:#10B981;padding:4px 12px;border-radius:20px;font-size:.8rem;font-weight:500;margin:3px;display:inline-block;border:1px solid rgba(16,185,129,.2)">
+            ✓ {{ kw }}
+          </span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="color:#64748B;font-size:.9rem">No JD keywords found in this resume.</p>
+        {% endif %}
+      </div>
+
+      <!-- Keywords Missing -->
+      <div class="app-card mb-3">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em">
+            JD Keywords Missing
+          </div>
+          <span style="background:rgba(239,68,68,.12);color:#F87171;padding:2px 10px;border-radius:12px;font-size:.78rem;font-weight:500">
+            {{ resume.keywords_missing_list|length }} missing
+          </span>
+        </div>
+        {% if resume.keywords_missing_list %}
+        <div>
+          {% for kw in resume.keywords_missing_list %}
+          <span style="background:rgba(239,68,68,.1);color:#F87171;padding:4px 12px;border-radius:20px;font-size:.8rem;font-weight:500;margin:3px;display:inline-block;border:1px solid rgba(239,68,68,.2)">
+            ✗ {{ kw }}
+          </span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="color:#10B981;font-size:.9rem">All JD keywords matched!</p>
+        {% endif %}
+      </div>
+
+      <!-- Job Description it was screened against -->
+      <div class="app-card">
+        <div style="font-size:.78rem;color:#64748B;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px">
+          Screened Against — Job Description
+        </div>
+        <div style="font-size:.85rem;color:#94A3B8;line-height:1.8;max-height:180px;overflow-y:auto;padding-right:4px">
+          {{ resume.session.job_description }}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}

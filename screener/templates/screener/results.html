@@ -1,0 +1,259 @@
+{% extends "screener/base.html" %}
+
+{% block title %}Results — {{ session.job_title }}{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- ── PAGE HEADER ── -->
+  <div class="page-header fade-in">
+    <div class="row align-items-center">
+      <div class="col">
+        <div style="font-size:0.8rem; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.08em;">
+          Screening Results
+        </div>
+        <h1>{{ session.job_title }}</h1>
+        <p>
+          {{ session.created_at|date:"d M Y, H:i" }} &nbsp;·&nbsp;
+          {{ total }} resume{{ total|pluralize }} screened
+        </p>
+      </div>
+      <div class="col-auto d-flex gap-2 flex-wrap">
+        <a href="{% url 'export_csv' session.id %}" class="btn-outline-brand" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none;">
+          <i class="bi bi-download"></i> Export CSV
+        </a>
+        <a href="{% url 'home' %}" class="btn-brand" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none; padding: 8px 18px; font-size: 0.875rem;">
+          <i class="bi bi-plus-lg"></i> New Screening
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SUMMARY STAT CARDS ── -->
+  <div class="row g-3 mb-4 fade-in">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(37,99,235,0.15);">📄</div>
+        <div>
+          <div class="stat-label">Total Resumes</div>
+          <div class="stat-value">{{ total }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(16,185,129,0.15);">🏆</div>
+        <div>
+          <div class="stat-label">Strong Matches</div>
+          <div class="stat-value" style="color: #10B981;">{{ strong_matches }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(245,158,11,0.15);">📊</div>
+        <div>
+          <div class="stat-label">Average Score</div>
+          <div class="stat-value">{{ avg_score }}%</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(139,92,246,0.15);">⭐</div>
+        <div>
+          <div class="stat-label">Top Score</div>
+          <div class="stat-value">{{ top_score }}%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RANKED TABLE ── -->
+  <div class="app-card mb-4 fade-in">
+    <div class="section-title mb-1">Ranked Candidates</div>
+    <div class="section-subtitle">Sorted by final match score (highest first)</div>
+
+    <div class="table-responsive">
+      <table class="app-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Resume</th>
+            <th>Email</th>
+            <th>Experience</th>
+            <th>AI Score</th>
+            <th>Keyword</th>
+            <th>Final Score</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in results %}
+          <tr>
+            <td><span class="rank-number">#{{ r.rank }}</span></td>
+            <td style="font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ r.filename }}</td>
+            <td style="color: var(--text-secondary); font-size: 0.85rem;">{{ r.email }}</td>
+            <td style="color: var(--text-secondary); font-size: 0.85rem;">{{ r.experience }}</td>
+            <td>
+              <span style="font-family: var(--font-mono); font-size: 0.88rem; color: #93C5FD;">{{ r.ai_score }}%</span>
+            </td>
+            <td>
+              <span style="font-family: var(--font-mono); font-size: 0.88rem; color: #A78BFA;">{{ r.keyword_score }}%</span>
+            </td>
+            <td>
+              <div class="score-bar-wrap" style="min-width: 80px;">
+                <div class="score-bar"
+                  style="width: {{ r.score_int }}%;
+                    background: {% if r.final_score >= 75 %}#10B981{% elif r.final_score >= 50 %}#F59E0B{% elif r.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %};">
+                </div>
+              </div>
+              <span style="font-family: var(--font-mono); font-size: 0.85rem; margin-top: 3px; display:block;">{{ r.final_score }}%</span>
+            </td>
+            <td>
+              <span class="score-badge {% if r.final_score >= 75 %}strong{% elif r.final_score >= 50 %}good{% elif r.final_score >= 30 %}partial{% else %}weak{% endif %}">
+                {{ r.match_label }}
+              </span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" style="text-align:center; color: var(--text-muted); padding: 32px;">No results found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── DETAILED ACCORDION PER CANDIDATE ── -->
+  <div class="fade-in">
+    <div class="section-title mb-1">Detailed Breakdown</div>
+    <div class="section-subtitle mb-4">Click each candidate to see skill gaps and keyword analysis</div>
+
+    <div class="accordion" id="resultsAccordion">
+      {% for r in results %}
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}"
+                  type="button"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#collapse{{ r.id }}">
+            <div class="d-flex align-items-center gap-3 w-100 me-3">
+              <!-- Rank badge -->
+              <span style="font-family: var(--font-mono); font-weight: 700; color: var(--text-muted); font-size: 0.9rem; min-width: 28px;">#{{ r.rank }}</span>
+
+              <!-- Filename -->
+              <span style="font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ r.filename }}</span>
+
+              <!-- Score bar inline -->
+              <div class="d-none d-md-flex align-items-center gap-2" style="min-width: 160px;">
+                <div class="score-bar-wrap" style="flex:1; min-width:80px;">
+                  <div class="score-bar"
+                    style="width:{{ r.score_int }}%;
+                      background: {% if r.final_score >= 75 %}#10B981{% elif r.final_score >= 50 %}#F59E0B{% elif r.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %};">
+                  </div>
+                </div>
+                <span style="font-family: var(--font-mono); font-size: 0.85rem; min-width: 40px; text-align: right;">{{ r.final_score }}%</span>
+              </div>
+
+              <!-- Label -->
+              <span class="score-badge {% if r.final_score >= 75 %}strong{% elif r.final_score >= 50 %}good{% elif r.final_score >= 30 %}partial{% else %}weak{% endif %} d-none d-sm-inline-flex">
+                {{ r.match_label }}
+              </span>
+            </div>
+          </button>
+        </h2>
+
+        <div id="collapse{{ r.id }}"
+             class="accordion-collapse collapse {% if forloop.first %}show{% endif %}">
+          <div class="accordion-body">
+            <div class="row g-4">
+
+              <!-- Contact + scores column -->
+              <div class="col-md-4">
+                <div style="background: rgba(255,255,255,0.03); border-radius: var(--radius-md); padding: 18px; border: 1px solid var(--border-color);">
+                  <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px;">Contact Info</div>
+                  <div style="font-size: 0.88rem; margin-bottom: 8px;">
+                    <i class="bi bi-envelope" style="color: var(--text-muted); margin-right: 6px;"></i>
+                    <span style="color: var(--text-secondary);">{{ r.email }}</span>
+                  </div>
+                  <div style="font-size: 0.88rem; margin-bottom: 8px;">
+                    <i class="bi bi-telephone" style="color: var(--text-muted); margin-right: 6px;"></i>
+                    <span style="color: var(--text-secondary);">{{ r.phone }}</span>
+                  </div>
+                  <div style="font-size: 0.88rem; margin-bottom: 16px;">
+                    <i class="bi bi-briefcase" style="color: var(--text-muted); margin-right: 6px;"></i>
+                    <span style="color: var(--text-secondary);">{{ r.experience }}</span>
+                  </div>
+
+                  <hr style="border-color: var(--border-color);">
+
+                  <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">Score Breakdown</div>
+                  <div class="d-flex justify-content-between mb-2" style="font-size: 0.85rem;">
+                    <span style="color: var(--text-secondary);">TF-IDF Score</span>
+                    <span style="font-family: var(--font-mono); color: #93C5FD;">{{ r.ai_score }}%</span>
+                  </div>
+                  <div class="d-flex justify-content-between mb-2" style="font-size: 0.85rem;">
+                    <span style="color: var(--text-secondary);">Keyword Score</span>
+                    <span style="font-family: var(--font-mono); color: #A78BFA;">{{ r.keyword_score }}%</span>
+                  </div>
+                  <hr style="border-color: var(--border-color);">
+                  <div class="d-flex justify-content-between" style="font-size: 0.9rem;">
+                    <span style="color: var(--text-primary); font-weight: 600;">Final Score</span>
+                    <span style="font-family: var(--font-mono); font-weight: 700;
+                      color: {% if r.final_score >= 75 %}#10B981{% elif r.final_score >= 50 %}#F59E0B{% elif r.final_score >= 30 %}#60A5FA{% else %}#EF4444{% endif %};">
+                      {{ r.final_score }}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Keywords + Skills column -->
+              <div class="col-md-8">
+
+                <!-- Skills detected -->
+                {% if r.skills_list %}
+                <div class="mb-4">
+                  <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">
+                    🛠 Skills Detected in Resume
+                  </div>
+                  {% for skill in r.skills_list %}
+                    <span class="pill pill-skill">{{ skill }}</span>
+                  {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Keywords found -->
+                <div class="mb-3">
+                  <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">
+                    ✅ JD Keywords Found ({{ r.keywords_found_list|length }})
+                  </div>
+                  {% for kw in r.keywords_found_list %}
+                    <span class="pill pill-found">{{ kw }}</span>
+                  {% empty %}
+                    <span style="color: var(--text-muted); font-size: 0.85rem;">None found</span>
+                  {% endfor %}
+                </div>
+
+                <!-- Keywords missing -->
+                <div>
+                  <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">
+                    ❌ JD Keywords Missing ({{ r.keywords_missing_list|length }})
+                  </div>
+                  {% for kw in r.keywords_missing_list %}
+                    <span class="pill pill-missing">{{ kw }}</span>
+                  {% empty %}
+                    <span style="color: #10B981; font-size: 0.85rem;">All keywords matched!</span>
+                  {% endfor %}
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

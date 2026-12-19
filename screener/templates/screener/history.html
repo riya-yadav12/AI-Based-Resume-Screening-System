@@ -1,0 +1,90 @@
+{% extends "screener/base.html" %}
+{% block title %}Screening History{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <div class="page-header fade-in">
+    <div class="row align-items-center">
+      <div class="col">
+        <h1>🕐 Screening History</h1>
+        <p>All past resume screening sessions stored in the database.</p>
+      </div>
+      <div class="col-auto">
+        <a href="{% url 'home' %}" class="btn-brand" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+          <i class="bi bi-plus-lg"></i> New Screening
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% if sessions %}
+  <div class="app-card fade-in">
+    <table class="app-table">
+      <thead>
+        <tr>
+          <th>Job Title / Role</th>
+          <th>Date</th>
+          <th>Resumes</th>
+          <th>Top Score</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for session in sessions %}
+        {% with top=session.results.first %}
+        <tr>
+          <td style="font-weight: 600;">{{ session.job_title }}</td>
+          <td style="color: var(--text-secondary); font-size: 0.85rem;">{{ session.created_at|date:"d M Y, H:i" }}</td>
+          <td>
+            <span style="font-family: var(--font-mono); color: #93C5FD;">{{ session.total_resumes }}</span>
+          </td>
+          <td>
+            {% if top %}
+              <span class="score-badge {% if top.final_score >= 75 %}strong{% elif top.final_score >= 50 %}good{% elif top.final_score >= 30 %}partial{% else %}weak{% endif %}">
+                {{ top.final_score }}%
+              </span>
+            {% else %}
+              <span style="color: var(--text-muted);">—</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-2">
+              <a href="{% url 'results' session.id %}" class="btn-outline-brand" style="text-decoration:none; font-size: 0.8rem; padding: 5px 12px;">
+                <i class="bi bi-eye"></i> View
+              </a>
+              <a href="{% url 'export_csv' session.id %}" class="btn-outline-brand" style="text-decoration:none; font-size: 0.8rem; padding: 5px 12px;">
+                <i class="bi bi-download"></i> CSV
+              </a>
+              <form method="post" action="{% url 'delete_session' session.id %}" style="display:inline;"
+                    onsubmit="return confirm('Delete this screening session and all its results?')">
+                {% csrf_token %}
+                <button type="submit" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #F87171; border-radius: var(--radius-sm); padding: 5px 12px; font-size: 0.8rem; cursor: pointer;">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% else %}
+  <!-- Empty state -->
+  <div class="app-card text-center fade-in" style="padding: 60px 32px;">
+    <div style="font-size: 3rem; margin-bottom: 16px;">📭</div>
+    <div class="section-title">No screening history yet</div>
+    <div style="color: var(--text-muted); margin: 8px 0 24px; font-size: 0.9rem;">
+      Run your first resume screening to see results appear here.
+    </div>
+    <a href="{% url 'home' %}" class="btn-brand" style="text-decoration:none; display:inline-block;">
+      <i class="bi bi-search me-2"></i> Start Screening
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
